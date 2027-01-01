@@ -32,12 +32,11 @@ struct GameDocumentPicker: UIViewControllerRepresentable {
             types = [.json]
         }
 
-        // 除多选本体文件外，统一让系统把选中项复制进启动器沙盒：
-        // 彻底绕开 iOS 文件夹安全作用域失效，重启后依然可读。
-        let asCopy = (kind != .contentFiles)
+        // 按 Apple 官方目录访问规范：选文件夹必须 asCopy=false 以获取安全作用域 URL；
+        // App 拿到 URL 后会立即复制进自己的 Documents 永久保存，避免重启后授权失效。
         let picker = UIDocumentPickerViewController(
             forOpeningContentTypes: types,
-            asCopy: asCopy
+            asCopy: kind == .packageImport
         )
         picker.allowsMultipleSelection = (kind == .contentFiles)
         picker.delegate = context.coordinator
