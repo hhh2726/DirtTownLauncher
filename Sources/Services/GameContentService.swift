@@ -238,7 +238,7 @@ enum GameContentService {
         let target = installedDirectoryBase().appendingPathComponent(name, isDirectory: true)
         do {
             try fm.createDirectory(at: target, withIntermediateDirectories: true)
-            try fm.unzipItem(at: url, to: target)
+            try ZipExtractor.extract(zipFile: url, to: target)
         } catch {
             return nil
         }
@@ -287,7 +287,7 @@ enum GameContentService {
                 let target = base.appendingPathComponent(top.deletingPathExtension().lastPathComponent, isDirectory: true)
                 if !fm.fileExists(atPath: target.path) {
                     try? fm.createDirectory(at: target, withIntermediateDirectories: true)
-                    if (try? fm.unzipItem(at: top, to: target)) != nil {
+                    if (try? ZipExtractor.extract(zipFile: top, to: target)) != nil {
                         try? fm.removeItem(at: top)
                     }
                 }
