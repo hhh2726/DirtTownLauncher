@@ -412,6 +412,7 @@ enum GameContentService {
         let fileCount: Int
         let totalBytes: Int64
         let manifestFound: Bool
+        let officialMatch: Bool
         let hasLaunchConfig: Bool
         let requiredFiles: [String]
         let missingRequired: [String]
@@ -429,6 +430,9 @@ enum GameContentService {
             if fileCount == 0 { return "识别失败：目录为空" }
             if !missingRequired.isEmpty {
                 return "识别失败：缺少 \(missingRequired.prefix(2).joined(separator: "、"))"
+            }
+            if officialMatch {
+                return "识别成功：已匹配官方 Dirt Town.zip 正版本体指纹（dirttown.exe / data.pack）"
             }
             if manifestFound {
                 return "识别成功：已找到 Dirt Town 游戏本体（dirttown.exe / data.pack）"
@@ -508,6 +512,7 @@ enum GameContentService {
             fileCount: fileCount,
             totalBytes: totalBytes,
             manifestFound: manifestFound,
+            officialMatch: OfficialGameFingerprint.matches(directory: directory),
             hasLaunchConfig: fm.fileExists(
                 atPath: directory.appendingPathComponent(LaunchBuilder.configFileName).path
             ),
@@ -561,7 +566,7 @@ enum GameContentService {
     private static func emptyProbe(error: String) -> ContentProbe {
         ContentProbe(
             accessible: false, rootName: nil, fileCount: 0, totalBytes: 0,
-            manifestFound: false, hasLaunchConfig: false,
+            manifestFound: false, officialMatch: false, hasLaunchConfig: false,
             requiredFiles: [], missingRequired: [],
             enabledMods: [], disabledMods: [], error: error
         )
