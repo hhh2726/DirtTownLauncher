@@ -25,7 +25,7 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") { dismiss() }
-                        .bold()
+                        .font(.headline)
                 }
             }
         }

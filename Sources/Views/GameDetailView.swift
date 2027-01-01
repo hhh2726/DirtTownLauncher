@@ -91,8 +91,7 @@ struct GameDetailView: View {
                     .font(.headline)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(probe.statusText)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
+                        .font(.subheadline.weight(.medium))
                     if probe.accessible {
                         Text("\(probe.fileCount) 个文件 · \(GameContentService.sizeText(probe.totalBytes)) · \(item.profile.summary)")
                             .font(.caption2)
