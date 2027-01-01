@@ -55,9 +55,15 @@ struct GameListView: View {
                 GameEditView(game: GameItem(name: "新游戏"), isNew: true)
             }
             .sheet(isPresented: $showFolderPicker) {
-                GameDocumentPicker(kind: .contentFolder) { urls in
-                    if let url = urls.first { handleFolderImport(url) }
-                }
+                GameDocumentPicker(
+                    kind: .contentFolder,
+                    onPick: { urls in
+                        if let url = urls.first { handleFolderImport(url) }
+                    },
+                    onCancel: {
+                        importMessage = "没有收到选中的文件夹。\n\n请退到 Dirt Town 文件夹的上一级，点一下 Dirt Town 文件夹让它高亮，再点右上角「打开」；或把 Dirt Town 文件夹复制到「文件 → 我的 iPhone → 泥土启动器」，回到启动器会自动识别。"
+                    }
+                )
                 .ignoresSafeArea()
             }
             .sheet(isPresented: $showFilePicker) {
