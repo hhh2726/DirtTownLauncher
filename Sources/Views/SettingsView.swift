@@ -108,7 +108,7 @@ struct SettingsView: View {
                       text: $defaultScheme)
                 .font(.system(.footnote, design: .monospaced))
                 .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+                .disableAutocorrection(true)
             Text("占位符：\(GameItem.urlPlaceholders.joined(separator: " "))。按你们核心实际注册的 Scheme 修改。")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
