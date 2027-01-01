@@ -386,6 +386,7 @@ struct GameDetailView: View {
         original.contentRoot = ""
         original.pickedName = nil
         if let imported = GameContentService.importGame(from: url) {
+            original.id = imported.id
             original.bookmarkData = imported.bookmarkData
             original.installedInApp = imported.installedInApp
             original.sharedRelativePath = imported.sharedRelativePath

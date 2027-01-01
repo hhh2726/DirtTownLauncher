@@ -189,6 +189,7 @@ struct GameEditView: View {
             pickerMessage = "无法读取所选文件夹，请确认本体在“我的 iPhone”并已下载到本地。"
             return
         }
+        draft.id = imported.id
         draft.bookmarkData = imported.bookmarkData
         draft.installedInApp = imported.installedInApp
         draft.sharedRelativePath = imported.sharedRelativePath
@@ -196,9 +197,9 @@ struct GameEditView: View {
         draft.pickedName = imported.pickedName
         draft.profile = imported.profile
         if draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.name == "新游戏" {
-            draft.name = url.lastPathComponent
+            draft.name = imported.name
         }
-        let probe = GameContentService.probe(directory: url, game: draft)
+        let probe = GameContentService.probe(game: draft)
         pickerMessage = "\(probe.statusText)\n\(probe.fileCount) 个文件 · \(GameContentService.sizeText(probe.totalBytes))"
     }
 

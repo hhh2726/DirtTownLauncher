@@ -31,9 +31,12 @@ struct GameDocumentPicker: UIViewControllerRepresentable {
             types = [.json]
         }
 
+        // 除多选本体文件外，统一让系统把选中项复制进启动器沙盒：
+        // 彻底绕开 iOS 文件夹安全作用域失效，重启后依然可读。
+        let asCopy = (kind != .contentFiles)
         let picker = UIDocumentPickerViewController(
             forOpeningContentTypes: types,
-            asCopy: kind == .packageImport
+            asCopy: asCopy
         )
         picker.allowsMultipleSelection = (kind == .contentFiles)
         picker.delegate = context.coordinator
@@ -172,108 +175,190 @@ enum GameContentService {
         return nil
     }
 
-    /// 导入游戏本体文件夹 / zip 压缩包；默认零拷贝原地读取，copyIntoApp=true 时复制到启动器沙盒。
+    /// 精确识别 Dirt Town 本体特征（视频中的文件夹含 dirttown.exe 与 data.pack）
+    static func hasDirtTownSignature(_ dir: URL) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.contains { name in
+            let lower = name.lowercased()
+            return lower == "dirttown.exe" || lower == "data.pack"
+        }
+    }
+
+    /// 从用户点选的任意 URL（文件夹 / 文件夹内部某个文件 / 外层目录）定位本体根。
+    /// allowParent=true 时向上回溯最多 3 级，覆盖「进入文件夹内部直接点打开」的情况。
+    private static func locateBodyRoot(from url: URL, allowParent: Bool) -> URL? {
+        let fm = FileManager.default
+        var isDir: ObjCBool = false
+        let exists = fm.fileExists(atPath: url.path, isDirectory: &isDir)
+        let startDir = (exists && isDir.boolValue) ? url : url.deletingLastPathComponent()
+
+        var cursor: URL? = startDir
+        let maxLevels = allowParent ? 3 : 0
+        for level in 0...maxLevels {
+            guard let dir = cursor else { break }
+            if hasDirtTownSignature(dir) { return dir }
+            // 下探一层子目录（兼容多套了一层文件夹的情况）
+            if let subs = try? fm.contentsOfDirectory(
+                at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
+            ) {
+                for sub in subs {
+                    var subIsDir: ObjCBool = false
+                    if fm.fileExists(atPath: sub.path, isDirectory: &subIsDir),
+                       subIsDir.boolValue, hasDirtTownSignature(sub) {
+                        return sub
+                    }
+                }
+            }
+            if level >= maxLevels { break }
+            let parent = dir.deletingLastPathComponent()
+            if parent.path == dir.path { break }
+            cursor = parent
+        }
+        return nil
+    }
+
+    /// 导入结果：成功返回条目与探测报告，失败返回可直接展示给用户的具体原因
+    enum ImportOutcome {
+        case success(GameItem, ContentProbe)
+        case failed(String)
+    }
+
+    private static func makeGame(from bodyRoot: URL, applyRecommendedProfile: Bool) -> GameItem {
+        let folderName = bodyRoot.lastPathComponent
+        var game = GameItem(name: folderName == "Dirt Town" ? "Dirt Town 泥土小镇" : folderName)
+        game.pickedName = folderName
+        game.profile = applyRecommendedProfile
+            ? DeviceInfo.recommendedProfile()
+            : PerformancePreset.iphone11Balanced.profile
+        return game
+    }
+
+    /// 清理文件选择器 asCopy 复制进 Documents/Inbox 的临时副本，避免 300MB 重复占用
+    private static func cleanupInboxIfNeeded(for url: URL) {
+        let fm = FileManager.default
+        let inbox = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Inbox", isDirectory: true)
+        guard url.path.hasPrefix(inbox.path + "/") else { return }
+        let relative = String(url.path.dropFirst(inbox.path.count + 1))
+        guard let first = relative.split(separator: "/").first else { return }
+        try? fm.removeItem(at: inbox.appendingPathComponent(String(first)))
+    }
+
+    /// 新版导入：把选中的本体复制进启动器永久目录，消除 iOS 安全作用域失效与重启后识别不了的问题。
+    static func importGameDetailed(
+        from url: URL,
+        applyRecommendedProfile: Bool = true
+    ) -> ImportOutcome {
+        let fm = FileManager.default
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+
+        guard fm.fileExists(atPath: url.path) else {
+            return .failed("系统没有返回可读取的路径。\n请在「文件」App 退到 Dirt Town 文件夹的上一级，选中 Dirt Town 文件夹后再点右上角「打开」。")
+        }
+
+        var isDir: ObjCBool = false
+        _ = fm.fileExists(atPath: url.path, isDirectory: &isDir)
+        if !isDir.boolValue && url.pathExtension.lowercased() == "zip" {
+            return .failed("你选中的是 Dirt Town.zip 压缩包。\n请先在系统「文件」App 长按 zip → 解压，再选中解压出的 Dirt Town 文件夹点「打开」。")
+        }
+
+        guard let bodyRoot = locateBodyRoot(from: url, allowParent: true) else {
+            let startDir = isDir.boolValue ? url : url.deletingLastPathComponent()
+            let entries = (try? fm.contentsOfDirectory(atPath: startDir.path)) ?? []
+            let preview = entries.prefix(8).joined(separator: "、")
+            return .failed("在「\(startDir.lastPathComponent)」及其上级目录里没有找到 dirttown.exe 或 data.pack。\n当前目录看到：\(preview.isEmpty ? "（空目录）" : preview)")
+        }
+
+        let installedBase = installedDirectoryBase()
+        var game = makeGame(from: bodyRoot, applyRecommendedProfile: applyRecommendedProfile)
+
+        // 已经在启动器管理目录内，零拷贝直接关联
+        if bodyRoot.path.hasPrefix(installedBase.path + "/") {
+            game.installedInApp = true
+            game.sharedRelativePath = relativeToDocuments(bodyRoot)
+            game.bookmarkData = nil
+            return .success(game, probe(directory: bodyRoot, game: game))
+        }
+
+        let target = installedDirectory(for: game.id)
+        do {
+            try fm.createDirectory(at: target, withIntermediateDirectories: true)
+            let items = try fm.contentsOfDirectory(
+                at: bodyRoot, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+            )
+            guard !items.isEmpty else {
+                try? fm.removeItem(at: target)
+                return .failed("游戏文件夹为空，没有找到任何本体文件。")
+            }
+            for item in items {
+                let dest = target.appendingPathComponent(item.lastPathComponent)
+                if !fm.fileExists(atPath: dest.path) {
+                    try fm.copyItem(at: item, to: dest)
+                }
+            }
+            game.installedInApp = true
+            game.sharedRelativePath = ""
+            game.contentRoot = ""
+            game.bookmarkData = nil
+            cleanupInboxIfNeeded(for: url)
+            let result = probe(directory: target, game: game)
+            return .success(game, result)
+        } catch {
+            // 复制失败（多为空间不足）时，退回原地授权书签模式
+            if relativeToDocuments(bodyRoot).isEmpty,
+               let bookmark = makeBookmark(for: bodyRoot) {
+                game.bookmarkData = bookmark
+                game.installedInApp = false
+                let fallback = probe(bookmark: bookmark, game: game)
+                if fallback.isRecognized { return .success(game, fallback) }
+            }
+            try? fm.removeItem(at: target)
+            return .failed("复制游戏文件失败：\(error.localizedDescription)\n请确认 iPhone 剩余空间大于 1 GB。")
+        }
+    }
+
+    /// 兼容旧调用入口
     static func importGame(
         from url: URL,
         copyIntoApp: Bool = false,
         applyRecommendedProfile: Bool = true
     ) -> GameItem? {
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-
-        let fm = FileManager.default
-        var isDir: ObjCBool = false
-        let isFolder = fm.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
-
-        // zip 由系统「文件」App 原生解压，避免 App 内解压 300MB 数据包造成双倍空间与内存峰值
-        if !isFolder && url.pathExtension.lowercased() == "zip" {
+        switch importGameDetailed(from: url, applyRecommendedProfile: applyRecommendedProfile) {
+        case .success(let game, _):
+            return game
+        case .failed:
             return nil
         }
-
-        // UIDocumentPicker 返回的文件夹 URL 可能不带尾部斜杠，必须用 FileManager 判断
-        let contentURL = isFolder ? URL(fileURLWithPath: url.path, isDirectory: true) : url.deletingLastPathComponent()
-        let stats = probe(directory: contentURL, game: nil)
-        guard stats.accessible, stats.fileCount > 0 else { return nil }
-
-        let displayName = isFolder ? contentURL.lastPathComponent : url.lastPathComponent
-        var game = GameItem(name: displayName)
-        game.pickedName = contentURL.lastPathComponent
-        game.profile = applyRecommendedProfile
-            ? DeviceInfo.recommendedProfile()
-            : PerformancePreset.iphone11Balanced.profile
-
-        // 若选中的是外层文件夹，自动下探到含 dirttown.exe / data.pack 的本体根
-        if let (_, sub) = findBodyRoot(in: contentURL), !sub.isEmpty {
-            game.contentRoot = sub
-        }
-
-        if copyIntoApp {
-            let target = installedDirectory(for: game.id)
-            do {
-                try fm.createDirectory(at: target, withIntermediateDirectories: true)
-                let source = game.contentRoot.isEmpty ? contentURL : contentURL.appendingPathComponent(game.contentRoot)
-                for item in try fm.contentsOfDirectory(
-                    at: source, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
-                ) {
-                    try fm.copyItem(at: item, to: target.appendingPathComponent(item.lastPathComponent))
-                }
-                game.contentRoot = ""
-                game.installedInApp = true
-                game.bookmarkData = nil
-            } catch {
-                return nil
-            }
-        } else {
-            game.bookmarkData = makeBookmark(for: contentURL)
-            game.installedInApp = false
-        }
-
-        return game
     }
 
     /// 自动扫描启动器 Documents 目录：用户在“文件”App 中复制进来的游戏文件夹会自动识别。
-    /// 零拷贝，不需要系统文件选择器授权；返回待合并的 GameItem（调用方按 sharedRelativePath 去重）。
+    /// 只扫描顶层用户目录，跳过启动器自己管理的 DirtTownGames，避免重复条目。
     static func autoDiscoverSharedContent() -> [GameItem] {
         let fm = FileManager.default
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let base = installedDirectoryBase()
         try? fm.createDirectory(at: base, withIntermediateDirectories: true)
 
-        var dirs: [URL] = []
+        var results: [GameItem] = []
+        var seen = Set<String>()
         let tops = (try? fm.contentsOfDirectory(
             at: docs, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
         )) ?? []
         for top in tops {
+            let name = top.lastPathComponent
+            if name == "DirtTownGames" || name == "Inbox" { continue }
             var isDir: ObjCBool = false
-            guard fm.fileExists(atPath: top.path, isDirectory: &isDir) else { continue }
-            if isDir.boolValue {
-                dirs.append(top)
-                if top.lastPathComponent == "DirtTownGames",
-                   let subs = try? fm.contentsOfDirectory(
-                       at: top, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
-                   ) {
-                    for sub in subs {
-                        var subIsDir: ObjCBool = false
-                        if fm.fileExists(atPath: sub.path, isDirectory: &subIsDir), subIsDir.boolValue {
-                            dirs.append(sub)
-                        }
-                    }
-                }
-            }
-        }
-
-        var results: [GameItem] = []
-        for dir in dirs {
-            guard let (root, sub) = findBodyRoot(in: dir) else { continue }
-            let rel = relativeToDocuments(root)
-            guard !rel.isEmpty else { continue }
-            var game = GameItem(name: dir.lastPathComponent == "DirtTownGames" ? "Dirt Town 泥土小镇" : root.lastPathComponent)
+            guard fm.fileExists(atPath: top.path, isDirectory: &isDir), isDir.boolValue else { continue }
+            guard let bodyRoot = locateBodyRoot(from: top, allowParent: false) else { continue }
+            let rel = relativeToDocuments(bodyRoot)
+            guard !rel.isEmpty, !seen.contains(rel) else { continue }
+            seen.insert(rel)
+            var game = makeGame(from: bodyRoot, applyRecommendedProfile: true)
             game.installedInApp = true
             game.sharedRelativePath = rel
             game.contentRoot = ""
-            game.pickedName = root.lastPathComponent
-            game.profile = DeviceInfo.recommendedProfile()
-            _ = sub
+            game.bookmarkData = nil
             results.append(game)
         }
         return results

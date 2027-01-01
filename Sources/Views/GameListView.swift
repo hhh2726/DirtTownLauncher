@@ -108,7 +108,7 @@ struct GameListView: View {
             }
 
             Section("如何把电脑导出的游戏放进 iPhone") {
-                Text("1. 电脑导出 Dirt Town 完整文件夹（含 dirttown.exe 与 data.pack），可压缩成 zip 传输。\n2. 手机收到后，在「文件」App 长按 zip → 解压，把解压出的 Dirt Town 文件夹放到「我的 iPhone → 泥土启动器」。\n3. 回到本启动器即自动识别；也可点右上角文件夹图标，在上一级选中文件夹后再点「打开」（不要进入文件夹内部点打开）。")
+                Text("1. 电脑导出 Dirt Town 完整文件夹（含 dirttown.exe 与 data.pack），可压缩成 zip 传输。\n2. 手机收到后，在「文件」App 长按 zip → 解压，得到 Dirt Town 文件夹。\n3. 二选一：① 把 Dirt Town 文件夹复制到「我的 iPhone → 泥土启动器」，回到本 App 自动识别；② 点右上角文件夹图标，选中 Dirt Town 文件夹（或在文件夹内部直接点「打开」），启动器会自动复制并永久保存。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -163,7 +163,7 @@ struct GameListView: View {
 
             Text("导入游戏本体即可开玩").font(.headline)
 
-            Text("在「文件」App 解压 zip 后，把 Dirt Town 文件夹放到「我的 iPhone → 泥土启动器」，回到本 App 即自动识别并套用 iPhone 11 / 4GB 优化档。")
+            Text("在「文件」App 解压 zip 后，把 Dirt Town 文件夹放到「我的 iPhone → 泥土启动器」，回到本 App 即自动识别；或直接点下方按钮选中解压后的文件夹。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -171,7 +171,7 @@ struct GameListView: View {
             Button {
                 showFolderPicker = true
             } label: {
-                Label("从「文件」选择本体文件夹 / zip", systemImage: "folder.badge.plus")
+                Label("从「文件」选择 Dirt Town 文件夹", systemImage: "folder.badge.plus")
             }
             .buttonStyle(.borderedProminent)
 
@@ -226,13 +226,13 @@ struct GameListView: View {
     }
 
     private func handleFolderImport(_ url: URL) {
-        guard let game = GameContentService.importGame(from: url) else {
-            importMessage = "导入失败：无法读取所选内容。\n\n推荐做法：在「文件」App 长按 zip → 解压，把 Dirt Town 文件夹放到「我的 iPhone → 泥土启动器」，回到启动器会自动识别；若用右上角按钮选择，请在上一级选中文件夹后再点「打开」。"
-            return
+        switch GameContentService.importGameDetailed(from: url) {
+        case .success(let game, let probe):
+            store.upsert(game)
+            importMessage = "\(probe.statusText)\n\(game.name) · \(probe.fileCount) 个文件 · \(GameContentService.sizeText(probe.totalBytes))\n已套用 \(DeviceInfo.tier.title) 档位，重启后无需重复导入。"
+        case .failed(let reason):
+            importMessage = "导入失败\n\n\(reason)"
         }
-        store.upsert(game)
-        let probe = GameContentService.probe(game: game)
-        importMessage = "\(probe.statusText)\n\(game.name) · \(probe.fileCount) 个文件 · \(GameContentService.sizeText(probe.totalBytes))\n已套用 \(DeviceInfo.tier.title) 档位。"
     }
 
     private func handleFilesImport(_ urls: [URL]) {

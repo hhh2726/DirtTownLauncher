@@ -1,6 +1,6 @@
 # 泥土启动器 DirtTownLauncher（iPhone / iPad，iOS 15+）
 
-> **v0.3.0：原生 iOS 游戏启动器（不含 UTM / Madeira / Wine / DXVK / bat）**
+> **v0.3.1：原生 iOS 游戏启动器（不含 UTM / Madeira / Wine / DXVK / bat）**
 >
 > 流程：**电脑导出正版游戏本体 → 导入 iPhone 启动器 → 自动识别 → 一键进游戏**。
 > 针对 iPhone 11（A13 / 4GB）自动套用防闪退档位，支持 Steam OpenID 联机身份验证与虚拟手柄。
@@ -26,7 +26,7 @@
 
 仓库内置 `.github/workflows/build-ipa.yml`，push 到 `main` 或手动 Run workflow 后会在 `macos-14` 上执行 `xcodegen generate` + `xcodebuild`，产出未签名 IPA 并发布到 Release（`latest` 标签）与 Artifacts。
 
-本地 Mac 编译：`./build_ipa.sh unsigned` → `build/DirtTownLauncher-0.3.0-unsigned.ipa`。
+本地 Mac 编译：`./build_ipa.sh unsigned` → `build/DirtTownLauncher-0.3.1-unsigned.ipa`。
 
 ## 内部核心接入（合并为同一 IPA）
 

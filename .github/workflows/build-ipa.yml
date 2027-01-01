@@ -50,7 +50,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DirtTownLauncher-0.3.0-unsigned-ipa
+          name: DirtTownLauncher-0.3.1-unsigned-ipa
           path: build/DirtTownLauncher-*-unsigned.ipa
           if-no-files-found: error
           retention-days: 90
