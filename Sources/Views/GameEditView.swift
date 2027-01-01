@@ -191,6 +191,7 @@ struct GameEditView: View {
         }
         draft.bookmarkData = imported.bookmarkData
         draft.installedInApp = imported.installedInApp
+        draft.sharedRelativePath = imported.sharedRelativePath
         draft.contentRoot = imported.contentRoot
         draft.pickedName = imported.pickedName
         draft.profile = imported.profile
@@ -209,6 +210,7 @@ struct GameEditView: View {
         }
         draft.bookmarkData = nil
         draft.installedInApp = true
+        draft.sharedRelativePath = ""
         draft.contentRoot = ""
         draft.pickedName = imported.pickedName
         if draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.name == "新游戏" {

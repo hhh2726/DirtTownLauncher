@@ -123,8 +123,10 @@ struct GameItem: Identifiable, Codable, Equatable {
     var bookmarkData: Data? = nil
     /// 选择项的显示名
     var pickedName: String? = nil
-    /// true：本体已复制到启动器 Documents/DirtTownGames/<id>/（同 IPA 核心最稳）
+    /// true：本体已位于启动器沙盒内（Documents 下，同 IPA 核心最稳）
     var installedInApp: Bool = false
+    /// 位于启动器 Documents 下相对路径（由“文件”App 复制进来后自动识别，零拷贝）
+    var sharedRelativePath: String = ""
     /// 本体根目录相对所选文件夹的子路径（通常留空）
     var contentRoot: String = ""
     /// 启动前必须存在的相对路径列表（可选，用于识别校验）
@@ -152,8 +154,14 @@ extension GameItem {
     /// 本体根目录 URL（沙盒内副本优先；否则解析安全域书签）
     func resolvedContentURL() -> URL? {
         if installedInApp {
-            let url = GameContentService.installedDirectory(for: id)
-            return contentRoot.isEmpty ? url : url.appendingPathComponent(contentRoot)
+            let base: URL
+            if !sharedRelativePath.isEmpty {
+                base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent(sharedRelativePath, isDirectory: true)
+            } else {
+                base = GameContentService.installedDirectory(for: id)
+            }
+            return contentRoot.isEmpty ? base : base.appendingPathComponent(contentRoot)
         }
         guard let bookmark = bookmarkData else { return nil }
         guard let root = GameContentService.resolvedURL(bookmark: bookmark) else { return nil }

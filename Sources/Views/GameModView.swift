@@ -144,6 +144,7 @@ struct GameModView: View {
         var updated = current
         updated.bookmarkData = GameContentService.makeBookmark(for: url)
         updated.installedInApp = false
+        updated.sharedRelativePath = ""
         updated.pickedName = url.lastPathComponent
         updated.contentRoot = ""
         if updated.name.trimmingCharacters(in: .whitespaces).isEmpty || updated.name == "新游戏" {

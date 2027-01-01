@@ -22,6 +22,10 @@ struct GameListView: View {
                 }
             }
             .navigationTitle("泥土启动器")
+            .onAppear(perform: autoImport)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                autoImport()
+            }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -100,7 +104,13 @@ struct GameListView: View {
                 }
                 .onDelete(perform: store.delete)
             } footer: {
-                Text("导入游戏本体后自动识别，点右侧 ▶ 直接进游戏；默认套用 iPhone 11 / 4GB 优化档。")
+                Text("导入游戏本体后自动识别，点右侧 ▶ 启动；默认套用 iPhone 11 / 4GB 优化档。")
+            }
+
+            Section("如何把电脑导出的游戏放进 iPhone") {
+                Text("1. 电脑导出 Dirt Town 完整文件夹（含 dirttown.exe 与 data.pack），可压缩成 zip。\n2. 传到手机后，在「文件」App → 我的 iPhone → 泥土启动器 中放入该文件夹或 zip。\n3. 回到本启动器即自动识别；也可点右上角文件夹图标，在上一级选中文件夹后再点「打开」（不要进入文件夹内部点打开）。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -153,7 +163,7 @@ struct GameListView: View {
 
             Text("导入游戏本体即可开玩").font(.headline)
 
-            Text("把电脑导出的游戏文件夹放到“我的 iPhone”，选中后启动器自动识别并套用 iPhone 11 / 4GB 优化档。")
+            Text("在「文件」App → 我的 iPhone → 泥土启动器 放入 Dirt Town 文件夹或 zip，回到本 App 即自动识别并套用 iPhone 11 / 4GB 优化档。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -161,7 +171,7 @@ struct GameListView: View {
             Button {
                 showFolderPicker = true
             } label: {
-                Label("导入游戏本体文件夹", systemImage: "folder.badge.plus")
+                Label("从「文件」选择本体文件夹 / zip", systemImage: "folder.badge.plus")
             }
             .buttonStyle(.borderedProminent)
 
@@ -182,14 +192,47 @@ struct GameListView: View {
 
     // MARK: - 导入
 
+    /// 自动识别“文件”App 放进启动器 Documents 的本体文件夹 / zip
+    private func autoImport() {
+        let found = GameContentService.autoDiscoverSharedContent()
+        guard !found.isEmpty else { return }
+        var changed = false
+        for discovered in found {
+            var existing = store.games.first { $0.sharedRelativePath == discovered.sharedRelativePath }
+            // 优先复用尚未关联本体的默认条目，避免列表出现重复游戏
+            if existing == nil {
+                existing = store.games.first {
+                    !$0.hasContent && ($0.name.contains("Dirt Town") || store.games.count == 1)
+                }
+            }
+            if var item = existing {
+                item.installedInApp = true
+                item.sharedRelativePath = discovered.sharedRelativePath
+                item.contentRoot = discovered.contentRoot
+                item.pickedName = discovered.pickedName
+                item.bookmarkData = nil
+                if item.name.isEmpty || item.name == "新游戏" {
+                    item.name = discovered.name
+                }
+                store.upsert(item)
+            } else {
+                store.upsert(discovered)
+            }
+            changed = true
+        }
+        if changed {
+            showToast("已自动识别启动器文件夹中的游戏本体")
+        }
+    }
+
     private func handleFolderImport(_ url: URL) {
         guard let game = GameContentService.importGame(from: url) else {
-            importMessage = "导入失败：无法读取所选目录。请确认游戏文件已放到“我的 iPhone”并下载到本地。"
+            importMessage = "导入失败：无法读取所选内容。\n\n推荐做法：在「文件」App → 我的 iPhone → 泥土启动器 中放入 Dirt Town 文件夹或 zip，回到启动器会自动识别；若用右上角按钮选择，请在上一级选中文件夹后再点「打开」。"
             return
         }
         store.upsert(game)
         let probe = GameContentService.probe(game: game)
-        importMessage = "\(probe.statusText)\n\(game.name) · \(probe.fileCount) 个文件 · \(GameContentService.sizeText(probe.totalBytes))\n已套用 \(DeviceInfo.tier.title) 档位，点「开始游戏」即可进入。"
+        importMessage = "\(probe.statusText)\n\(game.name) · \(probe.fileCount) 个文件 · \(GameContentService.sizeText(probe.totalBytes))\n已套用 \(DeviceInfo.tier.title) 档位。"
     }
 
     private func handleFilesImport(_ urls: [URL]) {

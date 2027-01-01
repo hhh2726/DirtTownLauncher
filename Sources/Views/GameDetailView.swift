@@ -266,7 +266,9 @@ struct GameDetailView: View {
 
     private func contentSection(_ item: GameItem) -> some View {
         Section("本体与配置") {
-            InfoRow(label: "来源", value: item.installedInApp ? "已复制到启动器沙盒" : (item.pickedName ?? "未关联"))
+            InfoRow(label: "来源", value: item.installedInApp
+                    ? (item.sharedRelativePath.isEmpty ? "已复制到启动器沙盒" : "启动器文件夹内（自动识别）")
+                    : (item.pickedName ?? "未关联"))
             if !item.contentRoot.isEmpty {
                 InfoRow(label: "本体子目录", value: item.contentRoot)
             }
@@ -380,11 +382,13 @@ struct GameDetailView: View {
         var original = current
         original.bookmarkData = nil
         original.installedInApp = false
+        original.sharedRelativePath = ""
         original.contentRoot = ""
         original.pickedName = nil
         if let imported = GameContentService.importGame(from: url) {
             original.bookmarkData = imported.bookmarkData
             original.installedInApp = imported.installedInApp
+            original.sharedRelativePath = imported.sharedRelativePath
             original.contentRoot = imported.contentRoot
             original.pickedName = imported.pickedName
             original.profile = imported.profile
