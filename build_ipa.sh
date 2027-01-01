@@ -70,20 +70,30 @@ build_app() {
   fi
 
   info "开始编译 (${config} / ${destination}) ..."
-  # 兼容 macOS 自带 bash 3.2 的空数组展开写法；xcodebuild 日志直接输出到终端(stderr)
-  xcodebuild \
+  mkdir -p "$BUILD_DIR"
+  local log="$BUILD_DIR/xcodebuild-${config}.log"
+  # 兼容 macOS 自带 bash 3.2 的空数组展开写法；日志写入文件，避免污染命令替换的 stdout
+  if ! xcodebuild \
     -project "$ROOT_DIR/$APP_NAME.xcodeproj" \
     -scheme "$SCHEME" \
     -configuration "$config" \
     -destination "$destination" \
     -derivedDataPath "$DERIVED" \
     ${sign_args[@]+"${sign_args[@]}"} \
-    build >&2
+    build > "$log" 2>&1; then
+    cat "$log" >&2
+    die "xcodebuild 编译失败（退出码非 0），详见上方日志"
+  fi
+  cat "$log" >&2
+  if grep -q '\*\* BUILD FAILED \*\*' "$log"; then
+    die "xcodebuild 报告 BUILD FAILED，已中止打包"
+  fi
 
   local products_dir="$DERIVED/Build/Products/${config}-iphoneos"
   local app_path
   app_path="$(find "$products_dir" -maxdepth 1 -name "$APP_NAME.app" -type d 2>/dev/null | head -n 1 || true)"
   [[ -n "$app_path" && -d "$app_path" ]] || die "编译结束但未在 $products_dir 找到 $APP_NAME.app"
+  [[ -f "$app_path/$APP_NAME" ]] || die "编译产物缺少可执行文件 $app_path/$APP_NAME，拒绝生成空 IPA"
   echo "$app_path"
 }
 

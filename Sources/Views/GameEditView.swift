@@ -34,7 +34,7 @@ struct GameEditView: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("保存") { save() }
-                        .fontWeight(.bold)
+                        .bold()
                         .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

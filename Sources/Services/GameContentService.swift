@@ -98,7 +98,7 @@ enum GameContentService {
         var stale = false
         let url = try URL(
             resolvingBookmarkData: bookmark,
-            options: [.withSecurityScope],
+            options: [],
             relativeTo: nil,
             bookmarkDataIsStale: &stale
         )
@@ -117,7 +117,7 @@ enum GameContentService {
         var stale = false
         return try? URL(
             resolvingBookmarkData: bookmark,
-            options: [.withSecurityScope],
+            options: [],
             relativeTo: nil,
             bookmarkDataIsStale: &stale
         )
