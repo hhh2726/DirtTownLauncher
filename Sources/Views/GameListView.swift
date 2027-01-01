@@ -108,7 +108,7 @@ struct GameListView: View {
             }
 
             Section("如何把电脑导出的游戏放进 iPhone") {
-                Text("1. 电脑导出 Dirt Town 完整文件夹（含 dirttown.exe 与 data.pack），可压缩成 zip。\n2. 传到手机后，在「文件」App → 我的 iPhone → 泥土启动器 中放入该文件夹或 zip。\n3. 回到本启动器即自动识别；也可点右上角文件夹图标，在上一级选中文件夹后再点「打开」（不要进入文件夹内部点打开）。")
+                Text("1. 电脑导出 Dirt Town 完整文件夹（含 dirttown.exe 与 data.pack），可压缩成 zip 传输。\n2. 手机收到后，在「文件」App 长按 zip → 解压，把解压出的 Dirt Town 文件夹放到「我的 iPhone → 泥土启动器」。\n3. 回到本启动器即自动识别；也可点右上角文件夹图标，在上一级选中文件夹后再点「打开」（不要进入文件夹内部点打开）。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -163,7 +163,7 @@ struct GameListView: View {
 
             Text("导入游戏本体即可开玩").font(.headline)
 
-            Text("在「文件」App → 我的 iPhone → 泥土启动器 放入 Dirt Town 文件夹或 zip，回到本 App 即自动识别并套用 iPhone 11 / 4GB 优化档。")
+            Text("在「文件」App 解压 zip 后，把 Dirt Town 文件夹放到「我的 iPhone → 泥土启动器」，回到本 App 即自动识别并套用 iPhone 11 / 4GB 优化档。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -227,7 +227,7 @@ struct GameListView: View {
 
     private func handleFolderImport(_ url: URL) {
         guard let game = GameContentService.importGame(from: url) else {
-            importMessage = "导入失败：无法读取所选内容。\n\n推荐做法：在「文件」App → 我的 iPhone → 泥土启动器 中放入 Dirt Town 文件夹或 zip，回到启动器会自动识别；若用右上角按钮选择，请在上一级选中文件夹后再点「打开」。"
+            importMessage = "导入失败：无法读取所选内容。\n\n推荐做法：在「文件」App 长按 zip → 解压，把 Dirt Town 文件夹放到「我的 iPhone → 泥土启动器」，回到启动器会自动识别；若用右上角按钮选择，请在上一级选中文件夹后再点「打开」。"
             return
         }
         store.upsert(game)

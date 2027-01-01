@@ -185,9 +185,9 @@ enum GameContentService {
         var isDir: ObjCBool = false
         let isFolder = fm.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
 
-        // zip 压缩包：直接解压到启动器沙盒并识别
+        // zip 由系统「文件」App 原生解压，避免 App 内解压 300MB 数据包造成双倍空间与内存峰值
         if !isFolder && url.pathExtension.lowercased() == "zip" {
-            return importZip(from: url, applyRecommendedProfile: applyRecommendedProfile)
+            return nil
         }
 
         // UIDocumentPicker 返回的文件夹 URL 可能不带尾部斜杠，必须用 FileManager 判断
@@ -231,31 +231,7 @@ enum GameContentService {
         return game
     }
 
-    /// 解压 zip 到 Documents/DirtTownGames/<包名>/，并自动识别本体根
-    private static func importZip(from url: URL, applyRecommendedProfile: Bool) -> GameItem? {
-        let fm = FileManager.default
-        let name = url.deletingPathExtension().lastPathComponent
-        let target = installedDirectoryBase().appendingPathComponent(name, isDirectory: true)
-        do {
-            try fm.createDirectory(at: target, withIntermediateDirectories: true)
-            try ZipExtractor.extract(zipFile: url, to: target)
-        } catch {
-            return nil
-        }
-        var game = GameItem(name: name)
-        game.installedInApp = true
-        game.sharedRelativePath = relativeToDocuments(target)
-        game.pickedName = url.lastPathComponent
-        game.profile = applyRecommendedProfile
-            ? DeviceInfo.recommendedProfile()
-            : PerformancePreset.iphone11Balanced.profile
-        if let (_, sub) = findBodyRoot(in: target), !sub.isEmpty {
-            game.contentRoot = sub
-        }
-        return game
-    }
-
-    /// 自动扫描启动器 Documents 目录：用户在“文件”App 中复制进来的游戏文件夹 / zip 会自动识别。
+    /// 自动扫描启动器 Documents 目录：用户在“文件”App 中复制进来的游戏文件夹会自动识别。
     /// 零拷贝，不需要系统文件选择器授权；返回待合并的 GameItem（调用方按 sharedRelativePath 去重）。
     static func autoDiscoverSharedContent() -> [GameItem] {
         let fm = FileManager.default
@@ -283,15 +259,6 @@ enum GameContentService {
                         }
                     }
                 }
-            } else if top.pathExtension.lowercased() == "zip" {
-                let target = base.appendingPathComponent(top.deletingPathExtension().lastPathComponent, isDirectory: true)
-                if !fm.fileExists(atPath: target.path) {
-                    try? fm.createDirectory(at: target, withIntermediateDirectories: true)
-                    if (try? ZipExtractor.extract(zipFile: top, to: target)) != nil {
-                        try? fm.removeItem(at: top)
-                    }
-                }
-                dirs.append(target)
             }
         }
 
