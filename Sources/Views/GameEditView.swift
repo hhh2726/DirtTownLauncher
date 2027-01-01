@@ -102,11 +102,11 @@ struct GameEditView: View {
             TextField("本体子目录（根目录留空）", text: $draft.contentRoot)
                 .font(.system(.footnote, design: .monospaced))
                 .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+                .disableAutocorrection(true)
             TextField("启动参数（可选）", text: $draft.arguments)
                 .font(.system(.footnote, design: .monospaced))
                 .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+                .disableAutocorrection(true)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("必需文件（每行一个，可选，用于识别校验）")
@@ -166,7 +166,7 @@ struct GameEditView: View {
             TextField("核心 URL Scheme 模板（留空用全局默认）", text: $draft.schemeTemplate)
                 .font(.system(.footnote, design: .monospaced))
                 .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+                .disableAutocorrection(true)
             Text("占位符：\(GameItem.urlPlaceholders.joined(separator: " "))。默认：\(GameItem.defaultSchemeTemplate)")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
