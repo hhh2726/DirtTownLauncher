@@ -1,0 +1,57 @@
+# XcodeGen 工程描述文件
+# 在 Mac 上执行 `xcodegen generate`（或直接运行 ./build_ipa.sh）即可生成 .xcodeproj
+name: DirtTownLauncher
+
+options:
+  bundleIdPrefix: com.doubao
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "3"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  DirtTownLauncher:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: 泥土启动器
+        CFBundleShortVersionString: "0.3.0"
+        UILaunchScreen: {}
+        # 让启动器的 Documents 目录出现在系统“文件”App 中
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        # Steam OpenID 2.0 登录回调
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - dirttownlauncher
+        # 允许检测默认游戏核心 App 是否安装
+        LSApplicationQueriesSchemes:
+          - dirttown
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.doubao.dirttownlauncher
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ENABLE_PREVIEWS: YES
+        # 声明 Increased Memory Limit；用外部签名工具重签时勾选「增加内存限制」
+        CODE_SIGN_ENTITLEMENTS: DirtTownLauncher.entitlements

@@ -1,0 +1,64 @@
+name: Build DirtTownLauncher iOS IPA
+
+# 在 GitHub 云 Mac 上编译未签名 IPA（无需 Apple 开发者账号）。
+# 触发方式：push 到 main/master、打 v* 标签、或 Actions 页手动 Run workflow。
+# 产物：IPA 同时上传到 Artifacts，并发布到 Release（可直接下载安装）。
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build unsigned IPA on macOS
+    runs-on: macos-14
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Ensure XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate project and build unsigned IPA
+        run: |
+          chmod +x ./build_ipa.sh
+          ./build_ipa.sh unsigned
+
+      - name: Verify IPA
+        run: |
+          IPA="$(ls build/DirtTownLauncher-*-unsigned.ipa | head -n 1)"
+          test -s "$IPA"
+          echo "IPA: $IPA"
+          unzip -l "$IPA" | head -30
+          shasum -a 256 "$IPA"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DirtTownLauncher-0.3.0-unsigned-ipa
+          path: build/DirtTownLauncher-*-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish IPA to Release (downloadable without login)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: DirtTownLauncher iOS IPA (latest)
+          files: build/DirtTownLauncher-*-unsigned.ipa
+          generate_release_notes: false
+          body: |
+            未签名 IPA，用签名工具（SideStore / AltStore / 轻松签等）勾选「增加内存限制」后安装到 iPhone。
+            导入正版游戏本体 → 自动识别 → 开始游戏；默认套用 iPhone 11 / 4GB 优化档。

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 对应签名工具里的「增加内存限制 / Increased Memory Limit」。
+	     用于导入/管理大型游戏本体与降低 iPhone 11（4GB）加载期被 jetsam 杀掉的概率。
+	     签名安装时请勾选该开关；该权限仅部分机型生效，不突破物理 4GB 上限。 -->
+	<key>com.apple.developer.kernel.increased-memory-limit</key>
+	<true/>
+</dict>
+</plist>
