@@ -69,7 +69,7 @@ build_app() {
     sign_args=(-allowProvisioningUpdates "DEVELOPMENT_TEAM=$team" CODE_SIGN_STYLE=Automatic)
   fi
 
-  info "开始编译（$config / $destination）……"
+  info "开始编译 (${config} / ${destination}) ..."
   # 兼容 macOS 自带 bash 3.2 的空数组展开写法；xcodebuild 日志直接输出到终端(stderr)
   xcodebuild \
     -project "$ROOT_DIR/$APP_NAME.xcodeproj" \
@@ -168,7 +168,7 @@ main() {
     open|xcode)   cmd_open ;;
     install)      shift; cmd_install "$@" ;;
     -h|--help|help) usage ;;
-    *) die "未知命令：$cmd；运行 ./build_ipa.sh --help 查看用法。" ;;
+    *) die "未知命令: ${cmd}; 运行 ./build_ipa.sh --help 查看用法。" ;;
   esac
 }
 
